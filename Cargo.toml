@@ -1,0 +1,12 @@
+[workspace]
+members = [
+	"load-lambda",
+	"postgre-storage",
+	"query-lambda",
+	"s3-storage",
+	"sqlite-storage",
+	"storage-core",
+	"transform-lambda",
+]
+
+resolver = "3"
