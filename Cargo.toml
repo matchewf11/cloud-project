@@ -8,5 +8,10 @@ members = [
 	"storage-core",
 	"transform-lambda",
 ]
-
 resolver = "3"
+
+[workspace.dependencies]
+postgre-storage.path = "postgre-storage"
+s3-storage.path = "s3-storage"
+sqlite-storage.path = "sqlite-storage"
+storage-core.path = "storage-core"
