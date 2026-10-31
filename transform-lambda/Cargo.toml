@@ -3,6 +3,9 @@ name = "transform-lambda"
 version = "0.1.0"
 edition = "2024"
 
+[lints]
+workspace = true
+
 [dependencies]
 lambda_http.workspace = true
 tokio.workspace = true
