@@ -13,6 +13,7 @@ resolver = "3"
 [workspace.dependencies]
 lambda_runtime = "1"
 aws-sdk-s3 = "1"
+sqlx = "0.9"
 
 postgre-storage.path = "postgre-storage"
 s3-storage.path = "s3-storage"
