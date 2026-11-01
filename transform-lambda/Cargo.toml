@@ -9,3 +9,4 @@ workspace = true
 [dependencies]
 lambda_http.workspace = true
 tokio.workspace = true
+csv.workspace = true
