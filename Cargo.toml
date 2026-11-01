@@ -20,6 +20,7 @@ serde = "1"
 sqlx = "0.9"
 lambda_http = "1"
 csv = "1"
+chrono = "0.4"
 
 postgre-storage.path = "postgre-storage"
 s3-storage.path = "s3-storage"

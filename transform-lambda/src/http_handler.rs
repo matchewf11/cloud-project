@@ -1,65 +1,20 @@
+use chrono::NaiveDate;
 use lambda_http::{Body, Error, Request, Response};
 use serde::{Deserialize, Serialize};
 
 #[cfg(test)]
 mod tests;
 
-#[derive(Serialize, Debug)]
-enum OrderPriorityV {
-    Low,
-    Medium,
-    High,
-    Critical,
-}
-
-#[derive(Deserialize, Debug)]
+#[derive(Deserialize, Serialize, Debug)]
 enum OrderPriority {
-    L,
-    M,
-    H,
-    C,
-}
-
-#[derive(Serialize, Debug)]
-#[serde(deny_unknown_fields)]
-struct UpdatedRow {
-    // 3. Add a [Gross Margin] column. The Gross Margin Column is a percentage calculated using the
-    //   formula: [Total Profit] / [Total Revenue]. It is stored as a floating point value (e.g 0.25 for
-    //   25% profit).
-    #[serde(rename = "Gross Margin")]
-    gross_margin: String,
-    // 1. Add column [Order Processing Time] column that stores an integer value representing the
-    //    number of days between the [Order Date] and [Ship Date]
-    #[serde(rename = "Order Processing Time")]
-    order_processing_time: String,
-    #[serde(rename = "Region")]
-    region: String,
-    #[serde(rename = "Country")]
-    country: String,
-    #[serde(rename = "Item Type")]
-    item_type: String,
-    #[serde(rename = "Sales Channel")]
-    sales_channel: String,
-    #[serde(rename = "Order Priority")]
-    order_priority: OrderPriorityV,
-    #[serde(rename = "Order Date")]
-    order_date: String,
-    #[serde(rename = "Order ID")]
-    order_id: String,
-    #[serde(rename = "Ship Date")]
-    ship_date: String,
-    #[serde(rename = "Units Sold")]
-    units_sold: u32,
-    #[serde(rename = "Unit Price")]
-    unit_price: String,
-    #[serde(rename = "Unit Cost")]
-    unit_cost: String,
-    #[serde(rename = "Total Revenue")]
-    total_revenue: String,
-    #[serde(rename = "Total Cost")]
-    total_cost: String,
-    #[serde(rename = "Total Profit")]
-    total_profit: String,
+    #[serde(alias = "L")]
+    Low,
+    #[serde(alias = "M")]
+    Medium,
+    #[serde(alias = "H")]
+    High,
+    #[serde(alias = "C")]
+    Critical,
 }
 
 #[derive(Deserialize, Debug)]
@@ -95,9 +50,53 @@ struct Row {
     total_profit: String,
 }
 
+#[derive(Serialize, Debug)]
+#[serde(deny_unknown_fields)]
+struct UpdatedRow {
+    // 3. Add a [Gross Margin] column. The Gross Margin Column is a percentage calculated using the
+    //   formula: [Total Profit] / [Total Revenue]. It is stored as a floating point value (e.g 0.25 for
+    //   25% profit).
+    #[serde(rename = "Gross Margin")]
+    gross_margin: String,
+    // 1. Add column [Order Processing Time] column that stores an integer value representing the
+    //    number of days between the [Order Date] and [Ship Date]
+    #[serde(rename = "Order Processing Time")]
+    order_processing_time: String,
+    #[serde(rename = "Region")]
+    region: String,
+    #[serde(rename = "Country")]
+    country: String,
+    #[serde(rename = "Item Type")]
+    item_type: String,
+    #[serde(rename = "Sales Channel")]
+    sales_channel: String,
+    #[serde(rename = "Order Priority")]
+    order_priority: OrderPriority,
+    #[serde(rename = "Order Date")]
+    order_date: String,
+    #[serde(rename = "Order ID")]
+    order_id: String,
+    #[serde(rename = "Ship Date")]
+    ship_date: String,
+    #[serde(rename = "Units Sold")]
+    units_sold: u32,
+    #[serde(rename = "Unit Price")]
+    unit_price: String,
+    #[serde(rename = "Unit Cost")]
+    unit_cost: String,
+    #[serde(rename = "Total Revenue")]
+    total_revenue: String,
+    #[serde(rename = "Total Cost")]
+    total_cost: String,
+    #[serde(rename = "Total Profit")]
+    total_profit: String,
+}
+
 impl Row {
     fn update(self) -> UpdatedRow {
         UpdatedRow {
+            gross_margin: self.gross_margin(),
+            order_processing_time: self.order_processing_time(),
             region: self.region,
             country: self.country,
             item_type: self.item_type,
@@ -111,37 +110,45 @@ impl Row {
             total_revenue: self.total_revenue,
             total_cost: self.total_cost,
             total_profit: self.total_profit,
-
-            // TODO
-            gross_margin: String::new(),
-            order_processing_time: String::new(),
-            order_priority: OrderPriorityV::Low,
+            order_priority: self.order_priority,
         }
+    }
+
+    fn order_processing_time(&self) -> String {
+        let order_date = NaiveDate::parse_from_str(&self.order_date, "%m/%d/%Y").unwrap();
+        let ship_date = NaiveDate::parse_from_str(&self.ship_date, "%m/%d/%Y").unwrap();
+        (order_date - ship_date).num_days().abs().to_string()
+    }
+
+    fn gross_margin(&self) -> String {
+        format!(
+            "{:.2}",
+            self.total_profit.parse::<f32>().unwrap() / self.total_revenue.parse::<f32>().unwrap()
+        )
     }
 }
 
 pub async fn function_handler(event: Request) -> Result<Response<Body>, Error> {
-    // CSV File in bytes
-    let bytes = match event.body() {
-        Body::Binary(bytes) => bytes,
-        _ => unreachable!(),
+    let Body::Binary(bytes) = event.body() else {
+        unreachable!();
     };
 
-    // TODO: use into_deserialize
-    let mut csv_reader = csv::Reader::from_reader(bytes.as_slice());
-    let mut iter = csv_reader.into_deserialize();
-    let csv_writer = csv::Writer::from_writer(Vec::new());
+    let csv_reader = csv::Reader::from_reader(bytes.as_slice());
+    let iter = csv_reader.into_deserialize();
+    let mut csv_writer = csv::Writer::from_writer(Vec::new());
 
-    while let Some(result) = iter.next() {
+    for result in iter {
         let record: Row = result.unwrap();
         let updated = record.update();
-        csv_writer.write_record(updated);
+        csv_writer.serialize(updated).unwrap();
     }
 
+    let body = csv_writer.into_inner().unwrap();
+    println!("{:?}", str::from_utf8(&body[..]));
     let resp = Response::builder()
         .status(200)
         .header("content-type", "text/plain")
-        .body(csv_writer.into_inner().unwrap().into())
+        .body(body.into())
         .map_err(Box::new)?;
 
     Ok(resp)

@@ -40,4 +40,6 @@ formula: [Total Profit] / [Total Revenue]. It is stored as a floating point valu
 profit).
 4. Remove duplicate data identified by [Order ID]. Any record having an a duplicate [Order ID] that
 has already been processed will be ignored.
+
+// dont forget to write ot s3
 */

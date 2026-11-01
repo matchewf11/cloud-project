@@ -11,3 +11,4 @@ lambda_http.workspace = true
 tokio.workspace = true
 csv.workspace = true
 serde.workspace = true
+chrono.workspace = true
