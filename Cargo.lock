@@ -2841,6 +2841,7 @@ version = "0.1.0"
 dependencies = [
  "csv",
  "lambda_http",
+ "serde",
  "tokio",
 ]
 
