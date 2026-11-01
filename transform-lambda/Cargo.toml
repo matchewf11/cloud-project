@@ -12,3 +12,5 @@ tokio.workspace = true
 csv.workspace = true
 serde.workspace = true
 chrono.workspace = true
+aws-sdk-s3.workspace = true
+aws-config.workspace = true

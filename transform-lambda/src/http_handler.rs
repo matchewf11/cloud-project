@@ -1,6 +1,8 @@
 use chrono::NaiveDate;
 use lambda_http::{Body, Error, Request, Response};
 use serde::{Deserialize, Serialize};
+use std::collections::HashSet;
+use aws_sdk_s3::Client;
 
 #[cfg(test)]
 mod tests;
@@ -51,6 +53,7 @@ struct Row {
 }
 
 #[derive(Serialize, Debug)]
+#[cfg_attr(test, derive(Deserialize))]
 #[serde(deny_unknown_fields)]
 struct UpdatedRow {
     // 3. Add a [Gross Margin] column. The Gross Margin Column is a percentage calculated using the
@@ -128,8 +131,10 @@ impl Row {
     }
 }
 
-pub async fn function_handler(event: Request) -> Result<Response<Body>, Error> {
+// TODO: make interface to upload to s3 for testing
+pub async fn function_handler(client: &Client, event: Request) -> Result<Response<Body>, Error> {
     let Body::Binary(bytes) = event.body() else {
+        // TODO: make this a real error
         unreachable!();
     };
 
@@ -137,18 +142,24 @@ pub async fn function_handler(event: Request) -> Result<Response<Body>, Error> {
     let iter = csv_reader.into_deserialize();
     let mut csv_writer = csv::Writer::from_writer(Vec::new());
 
+    let mut order_ids: HashSet<String> = HashSet::new();
     for result in iter {
         let record: Row = result.unwrap();
         let updated = record.update();
-        csv_writer.serialize(updated).unwrap();
+
+        // Dedupe order ids
+        if order_ids.insert(updated.order_id.clone()) {
+            csv_writer.serialize(updated).unwrap();
+        }
     }
 
-    let body = csv_writer.into_inner().unwrap();
-    println!("{:?}", str::from_utf8(&body[..]));
+    // TODO: updload to s3
+
+    // TODO: return s3 path
     let resp = Response::builder()
         .status(200)
         .header("content-type", "text/plain")
-        .body(body.into())
+        .body(csv_writer.into_inner().unwrap().into())
         .map_err(Box::new)?;
 
     Ok(resp)

@@ -16,6 +16,7 @@ pedantic = "warn"
 [workspace.dependencies]
 tokio = { version = "1", features = ["macros"] }
 aws-sdk-s3 = "1"
+aws-config = "1"
 serde = "1"
 sqlx = "0.9"
 lambda_http = "1"
