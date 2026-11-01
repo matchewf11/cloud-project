@@ -3,7 +3,7 @@ members = [
 	"load-lambda",
 	"postgre-storage",
 	"query-lambda",
-	"s3-storage",
+	"parquet-storage",
 	"sqlite-storage",
 	"storage-core",
 	"transform-lambda",
