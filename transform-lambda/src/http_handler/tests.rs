@@ -5,6 +5,7 @@ static CSV: &[u8] = include_bytes!("../../../data/100_Sales_Records.csv");
 
 #[tokio::test]
 async fn test_unique_order_id() {
+    /*
     let request = Request::new(CSV.into());
     let response = function_handler(request).await.unwrap();
 
@@ -18,4 +19,6 @@ async fn test_unique_order_id() {
         let record: UpdatedRow = result.unwrap();
         assert!(set.insert(record.order_id));
     }
+    */
+    todo!();
 }

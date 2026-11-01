@@ -14,3 +14,5 @@ serde.workspace = true
 chrono.workspace = true
 aws-sdk-s3.workspace = true
 aws-config.workspace = true
+uuid.workspace = true
+storage-core.workspace = true

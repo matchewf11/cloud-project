@@ -1,15 +1,15 @@
-#[must_use]
-pub fn add(left: u64, right: u64) -> u64 {
-    left + right
+use aws_sdk_s3::Client;
+
+pub trait ObjectStore {
+    fn upload(&self, file_path: &str) -> impl Future<Output = ()> + Send;
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
+pub struct LocalStore;
 
-    #[test]
-    fn it_works() {
-        let result = add(2, 2);
-        assert_eq!(result, 4);
-    }
+impl ObjectStore for LocalStore {
+    async fn upload(&self, file_path: &str) {}
+}
+
+impl ObjectStore for Client {
+    async fn upload(&self, file_path: &str) {}
 }

@@ -2,7 +2,9 @@ use chrono::NaiveDate;
 use lambda_http::{Body, Error, Request, Response};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
-use aws_sdk_s3::Client;
+use std::io;
+use uuid::Uuid;
+use storage_core::ObjectStore;
 
 #[cfg(test)]
 mod tests;
@@ -131,11 +133,9 @@ impl Row {
     }
 }
 
-// TODO: make interface to upload to s3 for testing
-pub async fn function_handler(client: &Client, event: Request) -> Result<Response<Body>, Error> {
+pub async fn function_handler<T: ObjectStore>(client: &T, event: Request) -> Result<Response<Body>, Error> {
     let Body::Binary(bytes) = event.body() else {
-        // TODO: make this a real error
-        unreachable!();
+        return Err(Box::new(io::Error::other("Only can accept bytes")));
     };
 
     let csv_reader = csv::Reader::from_reader(bytes.as_slice());
@@ -144,22 +144,25 @@ pub async fn function_handler(client: &Client, event: Request) -> Result<Respons
 
     let mut order_ids: HashSet<String> = HashSet::new();
     for result in iter {
-        let record: Row = result.unwrap();
+        let record: Row = result?;
         let updated = record.update();
 
         // Dedupe order ids
         if order_ids.insert(updated.order_id.clone()) {
-            csv_writer.serialize(updated).unwrap();
+            csv_writer.serialize(updated)?;
         }
     }
 
-    // TODO: updload to s3
+    let uuid = Uuid::new_v4();
+    let file_name = format!("transformed/{uuid}.csv");
 
-    // TODO: return s3 path
+    // csv_writer.into_inner()?.into()
+    client.upload().await;
+
     let resp = Response::builder()
         .status(200)
         .header("content-type", "text/plain")
-        .body(csv_writer.into_inner().unwrap().into())
+        .body(uuid.to_string().into())
         .map_err(Box::new)?;
 
     Ok(resp)
