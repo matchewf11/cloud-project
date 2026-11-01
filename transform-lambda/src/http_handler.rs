@@ -3,8 +3,8 @@ use lambda_http::{Body, Error, Request, Response};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use std::io;
-use uuid::Uuid;
 use storage_core::ObjectStore;
+use uuid::Uuid;
 
 #[cfg(test)]
 mod tests;
@@ -133,7 +133,10 @@ impl Row {
     }
 }
 
-pub async fn function_handler<T: ObjectStore>(client: &T, event: Request) -> Result<Response<Body>, Error> {
+pub async fn function_handler<T: ObjectStore>(
+    client: &T,
+    event: Request,
+) -> Result<Response<Body>, Error> {
     let Body::Binary(bytes) = event.body() else {
         return Err(Box::new(io::Error::other("Only can accept bytes")));
     };
@@ -152,17 +155,12 @@ pub async fn function_handler<T: ObjectStore>(client: &T, event: Request) -> Res
             csv_writer.serialize(updated)?;
         }
     }
-
-    let uuid = Uuid::new_v4();
-    let file_name = format!("transformed/{uuid}.csv");
-
-    // csv_writer.into_inner()?.into()
-    client.upload().await;
-
+    let file_name = format!("transformed/{}.csv", Uuid::new_v4());
+    client.upload(&file_name, &csv_writer.into_inner()?).await;
     let resp = Response::builder()
         .status(200)
         .header("content-type", "text/plain")
-        .body(uuid.to_string().into())
+        .body(file_name.clone().into())
         .map_err(Box::new)?;
 
     Ok(resp)

@@ -1,5 +1,5 @@
-use lambda_http::{Error, run, service_fn, tracing};
 use http_handler::function_handler;
+use lambda_http::{Error, run, service_fn, tracing};
 
 mod http_handler;
 

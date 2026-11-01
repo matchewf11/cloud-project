@@ -1,8 +1,8 @@
-use lambda_http::{Body, Error, Request, RequestExt, Response};
+use lambda_http::{Body, Error, Request, Response};
 
 // LOAD LAMBDA:
 // The goal of this is to take a pointer to a CSV and store
 // it to a single table relational database
-pub async fn function_handler(event: Request) -> Result<Response<Body>, Error> {
+pub async fn function_handler(_event: Request) -> Result<Response<Body>, Error> {
     todo!();
 }
