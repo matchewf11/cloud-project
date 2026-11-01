@@ -1,5 +1,10 @@
 use lambda_http::{Body, Error, Request, RequestExt, Response};
 
+// TRANSFORM LAMBDA:
+// Revieces CSV as a part of data payload or through
+// s3 file pointer.
+// DO the tranformations and write them out to s3.
+
 /// This is the main body for the function.
 /// Write your code inside it.
 /// There are some code example in the following URLs:

@@ -1,5 +1,9 @@
 use lambda_http::{Body, Error, Request, RequestExt, Response};
 
+// QUERY LAMBDA:
+// Request is JSON and will take in a query
+// and return the result
+
 /// This is the main body for the function.
 /// Write your code inside it.
 /// There are some code example in the following URLs:
