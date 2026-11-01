@@ -5,10 +5,11 @@ use lambda_http::{Body, Error, Request, RequestExt, Response};
 // s3 file pointer.
 // DO the tranformations and write them out to s3.
 
-/// This is the main body for the function.
-/// Write your code inside it.
-/// There are some code example in the following URLs:
-/// - <https://github.com/awslabs/aws-lambda-rust-runtime/tree/main/examples>
+pub async fn function_handler(event: Request) -> Result<Response<Body>, Error> {
+    todo!();
+}
+
+/*
 pub(crate) async fn function_handler(event: Request) -> Result<Response<Body>, Error> {
     // Extract some useful information from the request
     let who = event
@@ -26,7 +27,9 @@ pub(crate) async fn function_handler(event: Request) -> Result<Response<Body>, E
         .map_err(Box::new)?;
     Ok(resp)
 }
+*/
 
+/*
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -68,3 +71,4 @@ mod tests {
         );
     }
 }
+*/
