@@ -1,7 +1,9 @@
-use aws_sdk_s3::Client;
+use aws_sdk_s3::{Client, primitives::ByteStream};
 use std::{
+    env,
     path::{Path, PathBuf},
     result,
+    sync::OnceLock,
 };
 use tempfile::TempDir;
 use tokio::fs;
@@ -60,16 +62,35 @@ impl ObjectStore for LocalStore {
     }
 }
 
+static S3_BUCKET: OnceLock<String> = OnceLock::new();
+
 impl ObjectStore for Client {
-    async fn upload<T: AsRef<Path>>(&self, _file_path: T, _contents: &[u8]) -> Result<()> {
-        todo!();
+    async fn upload<T: AsRef<Path>>(&self, file_path: T, contents: &[u8]) -> Result<()> {
+        self.put_object()
+            .key(file_path.as_ref().to_string_lossy())
+            .body(ByteStream::from(contents.to_vec()))
+            .send()
+            .await
+            .unwrap();
+        Ok(())
     }
 
-    async fn get<T: AsRef<Path>>(&self, _file_path: T) -> Result<Vec<u8>> {
-        todo!();
+    async fn get<T: AsRef<Path>>(&self, file_path: T) -> Result<Vec<u8>> {
+        let key = file_path.as_ref().to_string_lossy();
+        let response = self
+            .get_object()
+            .bucket(self.bucket())
+            .key(key.as_ref())
+            .send()
+            .await
+            .unwrap();
+
+        let bytes = response.body.collect().await.unwrap().into_bytes().to_vec();
+
+        Ok(bytes)
     }
 
     fn bucket(&self) -> &str {
-        todo!();
+        S3_BUCKET.get_or_init(|| env::var("S3_BUCKET_NAME").unwrap())
     }
 }
