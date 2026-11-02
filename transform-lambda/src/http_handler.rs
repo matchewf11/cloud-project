@@ -156,7 +156,10 @@ pub async fn function_handler<T: ObjectStore>(
         }
     }
     let file_name = format!("transformed/{}.csv", Uuid::new_v4());
-    client.upload(&file_name, &csv_writer.into_inner()?).await;
+    client
+        .upload(&file_name, &csv_writer.into_inner()?)
+        .await
+        .unwrap();
     let resp = Response::builder()
         .status(200)
         .header("content-type", "text/plain")
