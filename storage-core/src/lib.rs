@@ -1,6 +1,5 @@
 use aws_sdk_s3::Client;
 use std::{
-    fs::File,
     path::{Path, PathBuf},
     result,
 };
@@ -27,10 +26,17 @@ pub struct LocalStore {
 }
 
 impl LocalStore {
+    #[must_use]
     pub fn new() -> Self {
         Self {
             bucket: tempfile::tempdir().unwrap(),
         }
+    }
+}
+
+impl Default for LocalStore {
+    fn default() -> Self {
+        Self::new()
     }
 }
 
