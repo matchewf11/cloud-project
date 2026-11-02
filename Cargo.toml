@@ -23,6 +23,7 @@ lambda_http = "1"
 csv = "1"
 chrono = "0.4"
 uuid = { version = "1", features = ["v4"] }
+tempfile = "3"
 
 postgre-storage.path = "postgre-storage"
 s3-storage.path = "s3-storage"

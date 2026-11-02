@@ -1,8 +1,10 @@
 use aws_sdk_s3::Client;
 use std::{
+    fs::File,
     path::{Path, PathBuf},
     result,
 };
+use tempfile::TempDir;
 use tokio::fs;
 
 #[derive(Debug)]
@@ -17,14 +19,24 @@ pub trait ObjectStore {
         contents: &[u8],
     ) -> impl Future<Output = Result<()>>;
     fn get<T: AsRef<Path>>(&self, file_path: T) -> impl Future<Output = Result<Vec<u8>>>;
-    fn bucket() -> &'static str;
+    fn bucket(&self) -> &str;
 }
 
-pub struct LocalStore;
+pub struct LocalStore {
+    bucket: TempDir,
+}
+
+impl LocalStore {
+    pub fn new() -> Self {
+        Self {
+            bucket: tempfile::tempdir().unwrap(),
+        }
+    }
+}
 
 impl ObjectStore for LocalStore {
     async fn upload<T: AsRef<Path>>(&self, file_path: T, contents: &[u8]) -> Result<()> {
-        let mut p = PathBuf::from(Self::bucket());
+        let mut p = PathBuf::from(self.bucket());
         p.push(file_path);
         let p = p.as_path();
         fs::create_dir_all(p.parent().unwrap()).await.unwrap();
@@ -33,12 +45,12 @@ impl ObjectStore for LocalStore {
     }
 
     async fn get<T: AsRef<Path>>(&self, file_path: T) -> Result<Vec<u8>> {
-        let path = Path::new(Self::bucket()).join(file_path);
+        let path = Path::new(self.bucket()).join(file_path);
         Ok(fs::read(path).await.unwrap())
     }
 
-    fn bucket() -> &'static str {
-        "test-bucket"
+    fn bucket(&self) -> &str {
+        self.bucket.path().to_str().unwrap()
     }
 }
 
@@ -51,7 +63,7 @@ impl ObjectStore for Client {
         todo!();
     }
 
-    fn bucket() -> &'static str {
+    fn bucket(&self) -> &str {
         todo!();
     }
 }
