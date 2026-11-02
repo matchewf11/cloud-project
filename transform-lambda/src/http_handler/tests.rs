@@ -2,7 +2,6 @@ use super::*;
 use lambda_http::Request;
 use std::str;
 use storage_core::LocalStore;
-use tokio::fs;
 
 static CSV: &[u8] = include_bytes!("../../../data/100_Sales_Records.csv");
 
