@@ -48,3 +48,25 @@ async fn test_unique_order_id() {
             .len(),
     );
 }
+
+#[tokio::test]
+async fn test_order_processing_time() {
+    // Assert that this field is ABS([Order Date] - [Ship Date])
+    todo!();
+}
+
+#[tokio::test]
+async fn test_gross_margin() {
+    // Assert [Gross Marigin] = [Total Profit] / [Total Revenue]
+    todo!();
+}
+
+#[tokio::test]
+async fn test_order_priority() {
+    // Assert raw storage stores "Low" instead of L
+    // - Low L
+    // - Medium M
+    // - High H
+    // - Critial C
+    todo!();
+}
