@@ -1,12 +1,13 @@
 [workspace]
 members = [
-	"load-lambda",
-	"postgre-storage",
-	"query-lambda",
-	"parquet-storage",
-	"sqlite-storage",
-	"storage-core",
-	"transform-lambda",
+    "load-lambda",
+    "postgre-storage",
+    "query-lambda",
+    "parquet-storage",
+    "sqlite-storage",
+    "storage-core",
+    "transform-lambda",
+    "runner-lambda",
 ]
 resolver = "3"
 
