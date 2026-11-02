@@ -28,6 +28,9 @@ pub struct LocalStore {
 }
 
 impl LocalStore {
+    /// # Panics
+    ///
+    /// sometimes lol
     #[must_use]
     pub fn new() -> Self {
         Self {
