@@ -5,21 +5,46 @@ use storage_core::LocalStore;
 
 static CSV: &[u8] = include_bytes!("../../../data/100_Sales_Records.csv");
 
+struct Harness {
+    body: Vec<u8>,
+    // Held so tempdir does not drop
+    _client: LocalStore,
+}
+
+impl Harness {
+    async fn new() -> Self {
+        let client = LocalStore::new();
+        let response = function_handler(&client, Request::new(CSV.into()))
+            .await
+            .unwrap();
+
+        assert_eq!(response.status(), 200);
+
+        let file_name = str::from_utf8(response.body()).unwrap();
+        let body = client.get(file_name).await.unwrap();
+
+        Self {
+            _client: client,
+            body: body,
+        }
+    }
+
+    fn records(&self) -> impl Iterator<Item = UpdatedRow> {
+        csv::Reader::from_reader(self.body.as_slice())
+            .into_deserialize()
+            .map(|res| res.unwrap())
+    }
+}
+
 #[tokio::test]
 async fn test_unique_order_id() {
-    let client = LocalStore::new();
-    let request = Request::new(CSV.into());
-    let response = function_handler(&client, request).await.unwrap();
-
-    assert_eq!(response.status(), 200);
-
-    let file_name = str::from_utf8(response.body()).unwrap();
-    let body = client.get(&file_name).await.unwrap();
-
-    let reader = csv::Reader::from_reader(body.as_slice());
-    let mut set = HashSet::new();
-    for result in reader.into_deserialize() {
-        let record: UpdatedRow = result.unwrap();
-        assert!(set.insert(record.order_id));
-    }
+    let harness = Harness::new().await;
+    assert_eq!(
+        harness.records().count(),
+        harness
+            .records()
+            .map(|r| r.order_id)
+            .collect::<HashSet<_>>()
+            .len(),
+    );
 }
