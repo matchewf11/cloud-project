@@ -3,7 +3,7 @@ use lambda_http::{Body, Error, Request, Response};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use std::io;
-use storage_core::ObjectStore;
+use storage_core::object_store::ObjectStore;
 use uuid::Uuid;
 
 #[cfg(test)]

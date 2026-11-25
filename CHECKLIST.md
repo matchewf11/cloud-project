@@ -1,10 +1,12 @@
 - [ ] runner-lambda
 - [ ] query-lambda
 - [ ] load-lambda
-- [ ] parquet-storage
-- [ ] postgre-storage
-- [ ] sqlite-storage
 - [ ] storage-core
 
+# Deploy Everything
 
-cargo lambda deploy --s3-bucket cloud-project-lambda.mmf transform-lambda
+- [ ] Query Lambda
+- [ ] Load Lambda
+- [ ] Storage Lambda
+
+- cargo lambda deploy --s3-bucket cloud-project-lambda.mmf transform-lambda

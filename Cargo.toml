@@ -2,17 +2,10 @@
 members = [
     # Core Crate
     "storage-core",
-
-    # Backends
-    "postgre-storage",
-    "parquet-storage",
-    "sqlite-storage",
-
     # TLQ Pipeline
     "load-lambda",
     "query-lambda",
     "transform-lambda",
-
     # Runs the lambda functions
     "runner-lambda",
 ]
@@ -26,10 +19,12 @@ tokio = { version = "1", features = ["macros"] }
 aws-sdk-s3 = "1"
 aws-config = "1"
 serde = "1"
-sqlx = "0.9"
+# sqlx = "0.9"
 lambda_http = "1"
 csv = "1"
 chrono = "0.4"
 uuid = { version = "1", features = ["v4"] }
 tempfile = "3"
+# polars = "0.55.2"
 storage-core.path = "storage-core"
+serde_json = "1"
