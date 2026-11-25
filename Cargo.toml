@@ -1,12 +1,19 @@
 [workspace]
 members = [
-    "load-lambda",
+    # Core Crate
+    "storage-core",
+
+    # Backends
     "postgre-storage",
-    "query-lambda",
     "parquet-storage",
     "sqlite-storage",
-    "storage-core",
+
+    # TLQ Pipeline
+    "load-lambda",
+    "query-lambda",
     "transform-lambda",
+
+    # Runs the lambda functions
     "runner-lambda",
 ]
 resolver = "3"
