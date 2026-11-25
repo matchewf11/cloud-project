@@ -15,5 +15,8 @@ async fn main() -> Result<(), Box<dyn Error>> {
         .send()
         .await?;
     let csv_path = response.text().await?;
+
+    println!("{csv_path}");
+
     Ok(())
 }
