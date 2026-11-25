@@ -25,8 +25,4 @@ csv = "1"
 chrono = "0.4"
 uuid = { version = "1", features = ["v4"] }
 tempfile = "3"
-
-postgre-storage.path = "postgre-storage"
-s3-storage.path = "s3-storage"
-sqlite-storage.path = "sqlite-storage"
 storage-core.path = "storage-core"
