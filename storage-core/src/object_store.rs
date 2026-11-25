@@ -71,6 +71,7 @@ impl ObjectStore for Client {
     async fn upload<T: AsRef<Path>>(&self, file_path: T, contents: &[u8]) -> Result<()> {
         self.put_object()
             .key(file_path.as_ref().to_string_lossy())
+            .bucket(self.bucket())
             .body(ByteStream::from(contents.to_vec()))
             .send()
             .await

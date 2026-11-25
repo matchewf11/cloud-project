@@ -137,11 +137,13 @@ pub async fn function_handler<T: ObjectStore>(
     client: &T,
     event: Request,
 ) -> Result<Response<Body>, Error> {
-    let Body::Binary(bytes) = event.body() else {
-        return Err(Box::new(io::Error::other("Only can accept bytes")));
+    let bytes = match event.body() {
+        Body::Binary(bytes) => bytes.as_slice(),
+        Body::Text(bytes) => bytes.as_bytes(),
+        _ => return Err(Box::new(io::Error::other("Only can accept bytes"))),
     };
 
-    let csv_reader = csv::Reader::from_reader(bytes.as_slice());
+    let csv_reader = csv::Reader::from_reader(bytes);
     let iter = csv_reader.into_deserialize();
     let mut csv_writer = csv::Writer::from_writer(Vec::new());
 
