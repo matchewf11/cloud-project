@@ -1,14 +1,15 @@
+use aws_sdk_s3::Client;
 use lambda_http::{Body, Error, Request, RequestPayloadExt, Response};
 use serde::Deserialize;
-use aws_sdk_s3::Client;
 use storage_core::{
     object_store::ObjectStore,
-    storage_backend::{StorageBackend, Sqlite, Parquet}
+    storage_backend::{Parquet, PostgreSql, Sqlite, StorageBackend},
 };
 
 pub enum Backend {
     Sqlite(Sqlite<Client>),
     Parquet(Parquet<Client>),
+    PostgreSql(PostgreSql),
 }
 
 #[derive(Deserialize)]
@@ -29,6 +30,7 @@ pub async fn function_handler<T: ObjectStore>(
     let resp = match storage {
         Backend::Sqlite(s) => s.load(&contents).await,
         Backend::Parquet(s) => s.load(&contents).await,
+        Backend::PostgreSql(s) => s.load(&contents).await,
     };
 
     let resp_json = serde_json::to_vec(&resp).unwrap();

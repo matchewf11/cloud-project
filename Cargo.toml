@@ -32,7 +32,11 @@ reqwest = { version = "0.13", features = ["json"] }
 parquet = "60"
 arrow-csv = "60"
 rusqlite = { version = "0.43", features = ["bundled"] }
-
-# sqlx = "0.9"
+transform-lambda = { path = "transform-lambda" }
+sqlx = { version = "0.8", default-features = false, features = [
+    "runtime-tokio",
+    "tls-rustls",
+    "postgres",
+] }
 # polars = "0.55.2"
 # arrow = { version = "60", features = ["csv"] }

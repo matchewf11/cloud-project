@@ -1,9 +1,9 @@
 use super::*;
 use lambda_http::Request;
 use std::str;
-use storage_core::LocalStore;
+use storage_core::object_store::LocalStore;
 
-static CSV: &[u8] = include_bytes!("../../../data/100_Sales_Records.csv");
+static CSV: &[u8] = include_bytes!("../../data/100_Sales_Records.csv");
 
 struct Harness {
     body: Vec<u8>,
