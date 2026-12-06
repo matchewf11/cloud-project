@@ -1,3 +1,5 @@
+.PHONY: lambda-build
+
 lambda-build:
 	cargo lambda build --release
 
@@ -6,4 +8,9 @@ deploy-transform: lambda-build
 		--enable-function-url \
 		--env-file .env
 
-# deploy-load-sqlite: lambda-build
+deploy-load-parquet: lambda-build
+	cargo lambda deploy load-parquet \
+		--binary-path target/lambda/load-lambda/bootstrap \
+		--enable-function-url \
+		--env-file .env \
+		--env-var STORAGE_BACKEND=parquet

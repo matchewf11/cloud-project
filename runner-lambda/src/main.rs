@@ -1,4 +1,5 @@
 use reqwest::Client;
+use serde_json::json;
 use std::{env, error::Error};
 
 static CSV: &str = include_str!("../../data/100_Sales_Records.csv");
@@ -6,8 +7,11 @@ static CSV: &str = include_str!("../../data/100_Sales_Records.csv");
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn Error>> {
     dotenvy::dotenv()?;
-    let transform_url = env::var("TRANSFORM")?;
+
     let client = Client::new();
+
+    // Do transform thing!!!
+    let transform_url = env::var("TRANSFORM")?;
     let response = client
         .post(transform_url)
         .header("Content-Type", "text/csv")
@@ -15,8 +19,17 @@ async fn main() -> Result<(), Box<dyn Error>> {
         .send()
         .await?;
     let csv_path = response.text().await?;
+    println!("TRANSFORM: {csv_path}");
 
-    println!("{csv_path}");
+    // Load Parquet!!!
+    let load_parquet_url = env::var("LOAD_PARQUET")?;
+    let response = client
+        .post(load_parquet_url)
+        .json(&json!({ "path": csv_path }))
+        .send()
+        .await?;
+    let load_parquet_resp = response.text().await?;
+    println!("LOAD_PARQUET: {load_parquet_resp}");
 
     Ok(())
 }

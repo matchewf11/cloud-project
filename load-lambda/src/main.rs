@@ -12,7 +12,7 @@ async fn main() -> Result<(), Error> {
     tracing::init_default_subscriber();
     let config = aws_config::load_defaults(BehaviorVersion::latest()).await;
     let client = Client::new(&config);
-    let backend = env::var("STORAGE_BACKEND").unwrap();
+    let backend = env::var("STORAGE_BACKEND").expect("Storage Backend Env Var not present");
 
     let backend = match backend.as_str() {
         "parquet" => Parquet::new(client.clone()),
