@@ -41,6 +41,5 @@ async fn main() -> Result<(), Box<dyn Error>> {
     let load_sqlite_resp = response.text().await?;
     println!("LOAD_SQLITE: {load_sqlite_resp}");
 
-
     Ok(())
 }
