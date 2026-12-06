@@ -14,3 +14,10 @@ deploy-load-parquet: lambda-build
 		--enable-function-url \
 		--env-file .env \
 		--env-var STORAGE_BACKEND=parquet
+
+deploy-load-sqlite: lambda-build
+	cargo lambda deploy load-sqlite \
+		--binary-path target/lambda/load-lambda/bootstrap \
+		--enable-function-url \
+		--env-file .env \
+		--env-var STORAGE_BACKEND=sqlite

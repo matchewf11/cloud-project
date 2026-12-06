@@ -14,10 +14,11 @@ async fn main() -> Result<(), Error> {
     let client = Client::new(&config);
     let backend = env::var("STORAGE_BACKEND").expect("Storage Backend Env Var not present");
 
-    let backend = match backend.as_str() {
-        "parquet" => Parquet::new(client.clone()),
+    let backend: Box<dyn StorageBackend> = match backend.as_str() {
+        "parquet" => Box::new(Parquet::new(client.clone())),
+        "sqlite" => Box::new(Sqlite::new(client.clone())),
         s => panic!("Env var does not match: {s}"),
     };
 
-    run(service_fn(|r| function_handler(&client, &backend, r))).await
+    run(service_fn(|r| function_handler(&client, backend, r))).await
 }
