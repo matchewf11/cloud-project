@@ -2188,10 +2188,13 @@ dependencies = [
  "aws-config",
  "aws-sdk-s3",
  "lambda_http",
+ "rusqlite",
  "serde",
  "serde_json",
  "storage-core",
  "tokio",
+ "transform-lambda",
+ "uuid",
 ]
 
 [[package]]
@@ -3198,6 +3201,7 @@ version = "0.1.0"
 dependencies = [
  "arrow-csv",
  "aws-sdk-s3",
+ "csv",
  "parquet",
  "rusqlite",
  "serde",

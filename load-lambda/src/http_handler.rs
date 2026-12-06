@@ -1,9 +1,9 @@
+use aws_sdk_s3::Client;
 use lambda_http::{Body, Error, Request, RequestPayloadExt, Response};
 use serde::Deserialize;
-use aws_sdk_s3::Client;
 use storage_core::{
     object_store::ObjectStore,
-    storage_backend::{StorageBackend, Sqlite, Parquet}
+    storage_backend::{Parquet, Sqlite, StorageBackend},
 };
 
 pub enum Backend {
