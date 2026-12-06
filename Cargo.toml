@@ -29,9 +29,9 @@ tempfile = "3"
 serde_json = "1"
 dotenvy = "0.15"
 reqwest = "0.13"
-arrow = { version = "60", features = ["csv"] }
 parquet = "60"
 arrow-csv = "60"
 
 # sqlx = "0.9"
 # polars = "0.55.2"
+# arrow = { version = "60", features = ["csv"] }

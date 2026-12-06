@@ -1,5 +1,5 @@
-use std::{env, error::Error};
 use reqwest::Client;
+use std::{env, error::Error};
 
 static CSV: &str = include_str!("../../data/100_Sales_Records.csv");
 

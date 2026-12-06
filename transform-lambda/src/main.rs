@@ -1,7 +1,7 @@
 use aws_config::BehaviorVersion;
 use aws_sdk_s3::Client;
-use transform_lambda::function_handler;
 use lambda_http::{Error, run, service_fn, tracing};
+use transform_lambda::function_handler;
 
 #[tokio::main]
 async fn main() -> Result<(), Error> {

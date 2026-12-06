@@ -1,36 +1,45 @@
 use serde::Serialize;
-use std::{io::Cursor, sync::Arc};
+use std::{io::Cursor, sync::Arc, future::Future};
+use uuid::Uuid;
 
+use crate::object_store::ObjectStore;
 use arrow_csv::reader::{Format, ReaderBuilder};
 use parquet::arrow::ArrowWriter;
-use crate::object_store::ObjectStore;
 
 pub trait StorageBackend {
-    fn load(&self, bytes: &[u8]) -> LoadResponse { todo!() }
+    fn load(&self, _bytes: &[u8]) -> impl Future<Output = LoadResponse> {
+        async {
+            LoadResponse { path: String::from("Oops") }
+        }
+    }
+
     fn query(&self) {}
 }
 
 #[derive(Serialize)]
 pub struct LoadResponse {
-
+    path: String,
 }
 
 pub struct Parquet<T: ObjectStore> {
-    object_store: T,
+    client: T,
 }
 
 impl<T: ObjectStore> Parquet<T> {
-    pub fn new(object_store: T) -> Self {
-        Self { object_store }
+    pub fn new(client: T) -> Self {
+        Self { client }
     }
 
     fn from_csv(bytes: &[u8]) -> Vec<u8> {
-        let (format, _) = Format::default().infer_format(Cursor::new(&bytes), Some(100)).unwrap();
+        let (format, _) = Format::default()
+            .infer_format(Cursor::new(&bytes), Some(100))
+            .unwrap();
         let (schema, _) = format.infer_schema(Cursor::new(&bytes), Some(100)).unwrap();
         let schema = Arc::new(schema);
         let mut reader = ReaderBuilder::new(schema.clone())
             .with_header(true)
-            .build(Cursor::new(bytes)).unwrap();
+            .build(Cursor::new(bytes))
+            .unwrap();
         let output = Vec::new();
         let mut writer = ArrowWriter::try_new(output, schema, None).unwrap();
         for batch in &mut reader {
@@ -42,14 +51,16 @@ impl<T: ObjectStore> Parquet<T> {
 }
 
 impl<T: ObjectStore> StorageBackend for Parquet<T> {
-    fn load(&self, bytes: &[u8]) -> LoadResponse {
-        // TODO: put this in s3
-        // Self::from_csv(bytes)
-        todo!();
+    async fn load(&self, bytes: &[u8]) -> LoadResponse {
+        let bytes = Self::from_csv(bytes);
+        let filename = format!("load/{}.csv", Uuid::new_v4());
+
+        self.client.upload(&filename, &bytes).await.unwrap();
+
+        LoadResponse { path: filename }
     }
 }
 
 pub struct PostgreSql;
-
 
 pub struct Sqlite;
