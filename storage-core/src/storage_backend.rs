@@ -1,10 +1,11 @@
 use serde::Serialize;
-use std::{io::Cursor, sync::Arc, future::Future};
+use std::{io::Cursor, sync::Arc, future::Future, fs};
 use uuid::Uuid;
 
 use crate::object_store::ObjectStore;
 use arrow_csv::reader::{Format, ReaderBuilder};
 use parquet::arrow::ArrowWriter;
+use rusqlite::Connection;
 
 pub trait StorageBackend {
     fn load(&self, _bytes: &[u8]) -> impl Future<Output = LoadResponse> {
@@ -12,7 +13,6 @@ pub trait StorageBackend {
             LoadResponse { path: String::from("Oops") }
         }
     }
-
     fn query(&self) {}
 }
 
@@ -63,4 +63,26 @@ impl<T: ObjectStore> StorageBackend for Parquet<T> {
 
 pub struct PostgreSql;
 
-pub struct Sqlite;
+pub struct Sqlite<T> {
+    client: T,
+}
+
+impl<T: ObjectStore> Sqlite<T> {
+    pub fn new(client: T) -> Self {
+        Self { client }
+    }
+}
+
+impl<T: ObjectStore> StorageBackend for Sqlite<T> {
+    async fn load(&self, bytes: &[u8]) -> LoadResponse {
+        let id = Uuid::new_v4();
+        let conn = Connection::open(format!("/tmp/{}.db", id));
+
+        // TODO: load in all the data!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+
+        let bytes: Vec<u8> = fs::read(format!("/tmp/{}.db", id)).unwrap();
+        let filename = format!("load/{}.csv", id);
+        self.client.upload(&filename, &bytes).await.unwrap();
+        LoadResponse { path: filename }
+    }
+}

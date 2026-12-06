@@ -1,8 +1,8 @@
 use aws_config::BehaviorVersion;
 use aws_sdk_s3::Client;
-use http_handler::function_handler;
+use http_handler::{function_handler, Backend};
 use lambda_http::{Error, run, service_fn, tracing};
-use storage_core::storage_backend::Parquet;
+use storage_core::storage_backend::{Parquet, Sqlite};
 use std::env;
 
 mod http_handler;
@@ -14,11 +14,11 @@ async fn main() -> Result<(), Error> {
     let client = Client::new(&config);
     let backend = env::var("STORAGE_BACKEND").expect("Storage Backend Env Var not present");
 
-    let backend: Box<dyn StorageBackend> = match backend.as_str() {
-        "parquet" => Box::new(Parquet::new(client.clone())),
-        "sqlite" => Box::new(Sqlite::new(client.clone())),
+    let backend = match backend.as_str() {
+        "parquet" => Backend::Parquet(Parquet::new(client.clone())),
+        "sqlite" => Backend::Sqlite(Sqlite::new(client.clone())),
         s => panic!("Env var does not match: {s}"),
     };
 
-    run(service_fn(|r| function_handler(&client, backend, r))).await
+    run(service_fn(|r| function_handler(&client, &backend, r))).await
 }

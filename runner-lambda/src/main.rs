@@ -31,5 +31,16 @@ async fn main() -> Result<(), Box<dyn Error>> {
     let load_parquet_resp = response.text().await?;
     println!("LOAD_PARQUET: {load_parquet_resp}");
 
+    // Load Sqlite!!!
+    let load_sqlite_url = env::var("LOAD_SQLITE")?;
+    let response = client
+        .post(load_sqlite_url)
+        .json(&json!({ "path": csv_path }))
+        .send()
+        .await?;
+    let load_sqlite_resp = response.text().await?;
+    println!("LOAD_SQLITE: {load_sqlite_resp}");
+
+
     Ok(())
 }
