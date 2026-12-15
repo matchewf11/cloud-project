@@ -21,3 +21,12 @@ deploy-load-sqlite: lambda-build
 		--enable-function-url \
 		--env-file .env \
 		--env-var STORAGE_BACKEND=sqlite
+
+deploy-load-aurora:
+	cargo lambda build --release --package load-lambda
+	cargo lambda deploy load-aurora \
+		--binary-name load-lambda \
+		--enable-function-url \
+		--env-var S3_BUCKET_NAME=rustlambda \
+		--env-var STORAGE_BACKEND=aurora \
+		--env-var DATABASE_URL=$(DATABASE_URL)
