@@ -19,3 +19,4 @@ serde_json.workspace = true
 transform-lambda.workspace = true
 rusqlite.workspace = true
 uuid.workspace = true
+sqlx.workspace = true
