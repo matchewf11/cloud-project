@@ -1,16 +1,9 @@
-use aws_sdk_s3::Client;
 use lambda_http::{Body, Error, Request, RequestPayloadExt, Response};
 use serde::Deserialize;
 use storage_core::{
     object_store::ObjectStore,
-    storage_backend::{Parquet, PostgreSql, Sqlite, StorageBackend},
+    storage_backend::{Backend, StorageBackend},
 };
-
-pub enum Backend {
-    Sqlite(Sqlite<Client>),
-    Parquet(Parquet<Client>),
-    PostgreSql(PostgreSql),
-}
 
 #[derive(Deserialize)]
 struct LoadRequest {

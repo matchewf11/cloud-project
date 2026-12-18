@@ -1,9 +1,9 @@
 use aws_config::BehaviorVersion;
 use aws_sdk_s3::Client;
-use http_handler::{Backend, function_handler};
+use http_handler::function_handler;
 use lambda_http::{Error, run, service_fn, tracing};
 use std::env;
-use storage_core::storage_backend::{Parquet, PostgreSql, Sqlite};
+use storage_core::storage_backend::{Backend, Parquet, PostgreSql, Sqlite};
 
 mod http_handler;
 

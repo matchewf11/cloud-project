@@ -1,3 +1,5 @@
+use aws_sdk_s3::Client;
+use polars::prelude::*;
 use serde::{Deserialize, Serialize};
 use std::{fs, future::Future, io::Cursor, sync::Arc};
 use uuid::Uuid;
@@ -5,8 +7,45 @@ use uuid::Uuid;
 use crate::object_store::ObjectStore;
 use arrow_csv::reader::{Format, ReaderBuilder};
 use parquet::arrow::ArrowWriter;
-use rusqlite::{Connection, params_from_iter};
-use sqlx::{PgPool, Postgres, QueryBuilder, postgres::PgPoolCopyExt};
+use rusqlite::{Connection, params_from_iter, types::ValueRef};
+use sqlx::{Column, PgPool, Postgres, QueryBuilder, Row, TypeInfo, postgres::PgPoolCopyExt};
+
+pub enum Backend {
+    Sqlite(Sqlite<Client>),
+    Parquet(Parquet<Client>),
+    PostgreSql(PostgreSql),
+}
+
+impl StorageBackend for Backend {
+    async fn load(&self, bytes: &[u8]) -> LoadResponse {
+        match self {
+            Self::Sqlite(s) => s.load(bytes).await,
+            Self::Parquet(s) => s.load(bytes).await,
+            Self::PostgreSql(s) => s.load(bytes).await,
+        }
+    }
+
+    async fn query(&self, req: QueryLamRequest) -> serde_json::Value {
+        match self {
+            Self::Sqlite(s) => s.query(req).await,
+            Self::Parquet(s) => s.query(req).await,
+            Self::PostgreSql(s) => s.query(req).await,
+        }
+    }
+}
+
+#[derive(Deserialize)]
+struct QueryRequestItem {
+    aggr: Option<String>,
+    col: String,
+    filter: Option<String>,
+}
+
+#[derive(Deserialize)]
+pub struct QueryLamRequest {
+    path: String,
+    items: Vec<QueryRequestItem>,
+}
 
 #[derive(Debug, Default, Deserialize)]
 pub struct QueryRequest {
@@ -42,7 +81,8 @@ pub trait StorageBackend {
             }
         }
     }
-    fn query(&self) {}
+
+    fn query(&self, req: QueryLamRequest) -> impl Future<Output = serde_json::Value>;
 }
 
 #[derive(Serialize)]
@@ -87,6 +127,88 @@ impl<T: ObjectStore> StorageBackend for Parquet<T> {
         self.client.upload(&filename, &bytes).await.unwrap();
 
         LoadResponse { path: filename }
+    }
+
+    async fn query(&self, req: QueryLamRequest) -> serde_json::Value {
+        let contents: Vec<u8> = self.client.get(req.path).await.unwrap();
+
+        // row, filter
+        // <row> = <filter>
+        let filters: Vec<(String, String)> = req
+            .items
+            .iter()
+            .filter_map(|i| {
+                let Some(filter) = &i.filter else {
+                    return None;
+                };
+
+                Some((i.col.clone(), filter.to_string()))
+            })
+            .collect();
+
+        let group_bys: Vec<String> = req
+            .items
+            .iter()
+            .filter_map(|i| {
+                if i.aggr.is_none() {
+                    Some(i.col.clone())
+                } else {
+                    None
+                }
+            })
+            .collect();
+
+        // Val, aggr
+        let vals: Vec<(String, String)> = req
+            .items
+            .iter()
+            .filter_map(|i| {
+                if let Some(aggr) = i.aggr.clone() {
+                    Some((i.col.clone(), aggr))
+                } else {
+                    None
+                }
+            })
+            .collect();
+
+        let cursor = Cursor::new(contents);
+        let mut df = ParquetReader::new(cursor).finish().unwrap();
+        let mut lazy = df.lazy();
+
+        for (column, value) in filters {
+            lazy = lazy.filter(col(&column).cast(DataType::String).eq(lit(value)));
+        }
+
+        let mut aggregations = Vec::new();
+
+        for (column, aggr) in vals {
+            let expression = match aggr.to_lowercase().as_str() {
+                "sum" => col(&column).sum(),
+                "avg" | "mean" => col(&column).mean(),
+                "min" => col(&column).min(),
+                "max" => col(&column).max(),
+                "count" => col(&column).count(),
+                _ => panic!(),
+            };
+
+            aggregations.push(expression.alias(format!("{aggr}_{column}")));
+        }
+
+        // Group and aggregate, or aggregate the entire filtered DataFrame.
+        let result = if group_bys.is_empty() {
+            lazy.select(aggregations).collect()
+        } else {
+            let group_exprs: Vec<Expr> = group_bys.iter().map(|column| col(column)).collect();
+
+            lazy.group_by(group_exprs).agg(aggregations).collect()
+        };
+
+        df = result.unwrap();
+
+        // Serialize the resulting DataFrame.
+        let mut output = Vec::new();
+        JsonWriter::new(&mut output).finish(&mut df).unwrap();
+        serde_json::from_slice(&output).unwrap()
     }
 }
 
@@ -175,6 +297,103 @@ impl<T: ObjectStore> StorageBackend for Sqlite<T> {
         let filename = format!("load/{id}.db");
         self.client.upload(&filename, &bytes).await.unwrap();
         LoadResponse { path: filename }
+    }
+
+    async fn query(&self, req: QueryLamRequest) -> serde_json::Value {
+        let contents: Vec<u8> = self.client.get(&req.path).await.unwrap();
+        let file = format!("/tmp/{}.db", &req.path);
+        tokio::fs::create_dir_all("/tmp/load").await.unwrap();
+        tokio::fs::write(&file, contents).await.unwrap();
+
+        let conn = rusqlite::Connection::open(file).unwrap();
+
+        let filters: Vec<(String, String)> = req
+            .items
+            .iter()
+            .filter_map(|i| {
+                let Some(filter) = &i.filter else {
+                    return None;
+                };
+
+                Some((i.col.clone(), filter.to_string()))
+            })
+            .collect();
+
+        let group_bys: Vec<String> = req
+            .items
+            .iter()
+            .filter_map(|i| {
+                if i.aggr.is_none() {
+                    Some(i.col.clone())
+                } else {
+                    None
+                }
+            })
+            .collect();
+
+        let vals: Vec<(String, String)> = req
+            .items
+            .iter()
+            .filter_map(|i| {
+                if let Some(aggr) = i.aggr.clone() {
+                    Some((i.col.clone(), aggr))
+                } else {
+                    None
+                }
+            })
+            .collect();
+
+        // then do the query
+        let mut select: Vec<String> = group_bys.clone();
+
+        select.extend(
+            vals.iter()
+                .map(|(col, aggr)| format!("{aggr}({col}) AS {aggr}_{col}")),
+        );
+
+        let mut query = format!("SELECT {} FROM sales WHERE TRUE", select.join(", "));
+
+        for (col, filter) in &filters {
+            query.push_str(&format!(" AND {col} = {filter}"));
+        }
+
+        if !group_bys.is_empty() {
+            query.push_str(&format!(" GROUP BY {}", group_bys.join(", ")));
+        }
+
+        // Execute query
+        let mut stmt = conn.prepare(&query).unwrap();
+        let column_count = stmt.column_count();
+
+        let rows = stmt
+            .query_map([], |row| {
+                let mut obj = serde_json::Map::new();
+
+                for i in 0..column_count {
+                    let name = row.as_ref().column_name(i)?.to_string();
+
+                    let value = match row.get_ref(i)? {
+                        ValueRef::Null => serde_json::Value::Null,
+                        ValueRef::Integer(v) => v.into(),
+                        ValueRef::Real(v) => serde_json::Number::from_f64(v)
+                            .map(serde_json::Value::Number)
+                            .unwrap_or(serde_json::Value::Null),
+                        ValueRef::Text(v) => String::from_utf8_lossy(v).to_string().into(),
+                        ValueRef::Blob(v) => {
+                            serde_json::Value::Array(v.iter().map(|b| (*b).into()).collect())
+                        }
+                    };
+
+                    obj.insert(name, value);
+                }
+
+                Ok(serde_json::Value::Object(obj))
+            })
+            .unwrap();
+
+        let result: Vec<serde_json::Value> = rows.map(|row| row.unwrap()).collect();
+
+        serde_json::Value::Array(result)
     }
 }
 
@@ -316,5 +535,145 @@ impl StorageBackend for PostgreSql {
         LoadResponse {
             path: batch_id.to_string(),
         }
+    }
+
+    async fn query(&self, req: QueryLamRequest) -> serde_json::Value {
+        let filters: Vec<(String, String)> = req
+            .items
+            .iter()
+            .filter_map(|i| {
+                let filter = i.filter.as_ref()?;
+                Some((i.col.clone(), filter.clone()))
+            })
+            .collect();
+
+        let group_bys: Vec<String> = req
+            .items
+            .iter()
+            .filter_map(|i| {
+                if i.aggr.is_none() {
+                    Some(i.col.clone())
+                } else {
+                    None
+                }
+            })
+            .collect();
+
+        let vals: Vec<(String, String)> = req
+            .items
+            .iter()
+            .filter_map(|i| i.aggr.as_ref().map(|aggr| (i.col.clone(), aggr.clone())))
+            .collect();
+
+        // Only permit actual sales table columns.
+        let valid_columns = [
+            "gross_margin",
+            "order_processing_time",
+            "region",
+            "country",
+            "item_type",
+            "sales_channel",
+            "order_priority",
+            "order_date",
+            "order_id",
+            "ship_date",
+            "units_sold",
+            "unit_price",
+            "unit_cost",
+            "total_revenue",
+            "total_cost",
+            "total_profit",
+        ];
+
+        for col in group_bys
+            .iter()
+            .chain(vals.iter().map(|(col, _)| col))
+            .chain(filters.iter().map(|(col, _)| col))
+        {
+            assert!(valid_columns.contains(&col.as_str()));
+        }
+
+        let mut select: Vec<String> = group_bys.clone();
+
+        for (col, aggr) in &vals {
+            let aggr = aggr.to_lowercase();
+
+            assert!(matches!(
+                aggr.as_str(),
+                "sum" | "avg" | "mean" | "min" | "max" | "count"
+            ));
+
+            let aggr = if aggr == "mean" { "avg" } else { &aggr };
+
+            select.push(format!("{aggr}({col}) AS \"{aggr}_{col}\""));
+        }
+
+        let mut qb: QueryBuilder<Postgres> = QueryBuilder::new(format!(
+            "SELECT {} FROM sales WHERE batch_id = ",
+            select.join(", ")
+        ));
+
+        qb.push_bind(&req.path).push("::uuid");
+
+        for (col, filter) in &filters {
+            qb.push(" AND ").push(col).push(" = ").push_bind(filter);
+        }
+
+        if !group_bys.is_empty() {
+            qb.push(" GROUP BY ").push(group_bys.join(", "));
+        }
+
+        let rows = qb.build().fetch_all(&self.pool).await.unwrap();
+
+        // Convert PostgreSQL rows into JSON objects.
+        let mut result = Vec::new();
+
+        for row in rows {
+            let mut obj = serde_json::Map::new();
+
+            for (i, column) in row.columns().iter().enumerate() {
+                let name = column.name().to_string();
+
+                let value = match column.type_info().name() {
+                    "INT8" => row
+                        .try_get::<Option<i64>, _>(i)
+                        .unwrap()
+                        .map(serde_json::Value::from)
+                        .unwrap_or(serde_json::Value::Null),
+
+                    "INT4" => row
+                        .try_get::<Option<i32>, _>(i)
+                        .unwrap()
+                        .map(serde_json::Value::from)
+                        .unwrap_or(serde_json::Value::Null),
+
+                    "FLOAT8" => row
+                        .try_get::<Option<f64>, _>(i)
+                        .unwrap()
+                        .and_then(serde_json::Number::from_f64)
+                        .map(serde_json::Value::Number)
+                        .unwrap_or(serde_json::Value::Null),
+
+                    "FLOAT4" => row
+                        .try_get::<Option<f32>, _>(i)
+                        .unwrap()
+                        .and_then(|v| serde_json::Number::from_f64(v as f64))
+                        .map(serde_json::Value::Number)
+                        .unwrap_or(serde_json::Value::Null),
+
+                    _ => row
+                        .try_get::<Option<String>, _>(i)
+                        .unwrap()
+                        .map(serde_json::Value::from)
+                        .unwrap_or(serde_json::Value::Null),
+                };
+
+                obj.insert(name, value);
+            }
+
+            result.push(serde_json::Value::Object(obj));
+        }
+
+        serde_json::Value::Array(result)
     }
 }
