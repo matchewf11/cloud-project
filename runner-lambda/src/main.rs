@@ -13,7 +13,7 @@ async fn transform(client: &Client) -> Result<String, Box<dyn Error>> {
         .send()
         .await?;
     let csv_path = response.text().await?;
-    // println!("TRANSFORM: {csv_path}");
+    println!("TRANSFORM: {csv_path}");
     Ok(csv_path)
 }
 
@@ -25,7 +25,7 @@ async fn load_parquet(client: &Client, csv_path: String) -> Result<String, Box<d
         .send()
         .await?;
     let load_parquet_resp: Value = response.json().await?;
-    // println!("LOAD_PARQUET: {load_parquet_resp}");
+    println!("LOAD_PARQUET: {load_parquet_resp}");
 
     let path = load_parquet_resp["path"]
         .as_str()
@@ -44,7 +44,7 @@ async fn load_sqlite(client: &Client, csv_path: String) -> Result<String, Box<dy
         .await?;
     let load_sqlite_resp: Value = response.json().await?;
 
-    // println!("LOAD_SQLITE: {load_sqlite_resp}");
+    println!("LOAD_SQLITE: {load_sqlite_resp}");
 
     let path = load_sqlite_resp["path"]
         .as_str()
@@ -62,7 +62,7 @@ async fn load_aurora(client: &Client, csv_path: String) -> Result<String, Box<dy
         .send()
         .await?;
     let load_aurora_resp: Value = response.json().await?;
-    // println!("LOAD_AURORA: {load_aurora_resp}");
+    println!("LOAD_AURORA: {load_aurora_resp}");
 
     let path = load_aurora_resp["path"]
         .as_str()
@@ -86,7 +86,7 @@ async fn query_aurora(client: &Client, path: String) -> Result<(), Box<dyn Error
         .send()
         .await?;
     let query_aurora_resp = response.text().await?;
-    // println!("QUERY_AUROA: {query_aurora_resp}");
+    println!("QUERY_AUROA: {query_aurora_resp}");
     Ok(())
 }
 
@@ -101,7 +101,7 @@ async fn query_parquet(client: &Client, path: String) -> Result<(), Box<dyn Erro
         .send()
         .await?;
     let query_parquet_resp = response.text().await?;
-    // println!("QUERY_PARQUET: {query_parquet_resp}");
+    println!("QUERY_PARQUET: {query_parquet_resp}");
     Ok(())
 }
 
@@ -116,7 +116,7 @@ async fn query_sqlite(client: &Client, path: String) -> Result<(), Box<dyn Error
         .send()
         .await?;
     let query_sqlite_resp = response.text().await?;
-    // println!("QUERY_SQLITE: {query_sqlite_resp}");
+    println!("QUERY_SQLITE: {query_sqlite_resp}");
     Ok(())
 }
 
@@ -126,21 +126,58 @@ async fn main() -> Result<(), Box<dyn Error>> {
 
     let client = Client::new();
 
-    let mut tasks = tokio::task::JoinSet::new();
-
-    for i in 0..15 {
-        let client = client.clone();
-        tasks.spawn(async move {
-            let start = Instant::now();
-            let csv_path = transform(&client).await.unwrap();
-            let load = load_aurora(&client, csv_path).await.unwrap();
-            let _ = query_aurora(&client, load).await.unwrap();
-            println!("{}", start.elapsed().as_millis());
-        });
+    println!("AURORA=============================================================");
+    {
+        let mut tasks = tokio::task::JoinSet::new();
+        for i in 0..5 {
+            let client = client.clone();
+            tasks.spawn(async move {
+                let start = Instant::now();
+                let csv_path = transform(&client).await.unwrap();
+                let load = load_aurora(&client, csv_path).await.unwrap();
+                let _ = query_aurora(&client, load).await.unwrap();
+                println!("{}", start.elapsed().as_millis());
+            });
+        }
+        while let Some(result) = tasks.join_next().await {
+            result?;
+        }
     }
 
-    while let Some(result) = tasks.join_next().await {
-        result?;
+    println!("SQLITE=============================================================");
+    {
+        let mut tasks = tokio::task::JoinSet::new();
+        for i in 0..5 {
+            let client = client.clone();
+            tasks.spawn(async move {
+                let start = Instant::now();
+                let csv_path = transform(&client).await.unwrap();
+                let load = load_sqlite(&client, csv_path).await.unwrap();
+                let _ = query_sqlite(&client, load).await.unwrap();
+                println!("{}", start.elapsed().as_millis());
+            });
+        }
+        while let Some(result) = tasks.join_next().await {
+            result?;
+        }
+    }
+
+    println!("PARQUET=============================================================");
+    {
+        let mut tasks = tokio::task::JoinSet::new();
+        for i in 0..5 {
+            let client = client.clone();
+            tasks.spawn(async move {
+                let start = Instant::now();
+                let csv_path = transform(&client).await.unwrap();
+                let load = load_parquet(&client, csv_path).await.unwrap();
+                let _ = query_parquet(&client, load).await.unwrap();
+                println!("{}", start.elapsed().as_millis());
+            });
+        }
+        while let Some(result) = tasks.join_next().await {
+            result?;
+        }
     }
 
     Ok(())
